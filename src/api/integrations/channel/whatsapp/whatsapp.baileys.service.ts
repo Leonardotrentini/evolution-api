@@ -668,8 +668,16 @@ export class BaileysStartupService extends ChannelStartupService {
         return isGroupJid || isBroadcast || isNewsletter;
       },
       syncFullHistory: this.localSettings.syncFullHistory,
+      /**
+       * Baileys 7.0.0-rc.9: se shouldSyncHistoryMessage for omitido, vira
+       * `() => !!syncFullHistory` e bloqueia INITIAL_BOOTSTRAP/RECENT/ON_DEMAND.
+       * Mantemos SYNC_FULL_HISTORY=false e aceitamos tudo EXCETO FULL (syncType=2).
+       * historySyncNotification continua rodando side-effects (Chatwoot).
+       */
       shouldSyncHistoryMessage: (msg: proto.Message.IHistorySyncNotification) => {
-        return this.historySyncNotification(msg);
+        this.historySyncNotification(msg);
+        // proto.HistorySync.HistorySyncType.FULL = 2
+        return Number(msg?.syncType) !== 2;
       },
       cachedGroupMetadata: this.getGroupMetadataCache,
       userDevicesCache: this.userDevicesCache,
@@ -2032,7 +2040,8 @@ export class BaileysStartupService extends ChannelStartupService {
       }
     }
 
-    return true;
+    // Side-effects only — decisão de sync fica em shouldSyncHistoryMessage (syncType !== 2).
+    return Number(msg?.syncType) !== 2;
   }
 
   private isSyncNotificationFromUsedSyncType(msg: proto.Message.IHistorySyncNotification) {
